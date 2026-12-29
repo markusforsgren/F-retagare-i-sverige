@@ -1,0 +1,248 @@
+---
+import Base from '../../layouts/Base.astro';
+import { SITE } from '../../config';
+---
+<Base title="Admin" noindex>
+  <div class="wrap page-head">
+    <p class="eyebrow">Admin</p>
+    <h1>Admin</h1>
+    <p class="muted" id="info">Laddar …</p>
+  </div>
+  <div class="wrap" style="padding-bottom:4rem" id="app" hidden data-start={SITE.lanserad ? "pending" : "intresse"}>
+    <div id="msg" class="msg" hidden role="status"></div>
+    <div style="display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap;align-items:center">
+      <div class="tabs" role="tablist" id="tabs">
+        <button role="tab" data-s="pending" aria-selected="true">Väntar<span class="badge" id="n-pending">0</span></button>
+        <button role="tab" data-s="approved" aria-selected="false">Godkända <span class="muted" id="n-approved"></span></button>
+        <button role="tab" data-s="rejected" aria-selected="false">Avslagna <span class="muted" id="n-rejected"></span></button>
+        <button role="tab" data-s="intresse" aria-selected="false">Intresse <span class="muted" id="n-intresse"></span></button>
+        <button role="tab" data-s="ideer" aria-selected="false">Idéer<span class="badge" id="n-ideer" hidden>0</span></button>
+      </div>
+      <span style="display:flex;gap:.5rem;flex-wrap:wrap">
+      <button class="btn btn-ghost btn-sm" id="csv" type="button" hidden>Exportera e-post (CSV)</button>
+      <button class="btn btn-ghost btn-sm" id="publicera" type="button" title="Bygger om sajten så att ändringar syns publikt">Publicera ändringar</button>
+      </span>
+    </div>
+    <input type="search" id="sok" placeholder="Sök …" style="margin:0 0 1rem" />
+    <div id="lista"></div>
+  </div>
+
+  <template id="rad">
+    <div class="arow">
+      <div>
+        <h3 data-f="namn"></h3>
+        <div class="small muted" data-f="meta"></div>
+      </div>
+      <div class="actions"></div>
+      <details>
+        <summary>Detaljer</summary>
+        <dl class="small" style="display:grid;grid-template-columns:auto 1fr;gap:.25rem 1rem;margin:.75rem 0 0" data-f="dl"></dl>
+      </details>
+    </div>
+  </template>
+
+  <script>
+    import { supabase } from '../../lib/supabase';
+    import { arJuridiskPerson } from '../../lib/data';
+    import { visa, svenskaFel } from '../../lib/form';
+
+    type Rad = { c: Record<string, any>; agare_epost: string | null };
+    const $ = (id: string) => document.getElementById(id) as HTMLElement;
+    const msg = $('msg');
+    let alla: Rad[] = [];
+    let intresse: Record<string, any>[] = [];
+    let ideer: Record<string, any>[] = [];
+    let flik = 'pending';
+    let token = '';
+
+    const fmt = (d: string) => new Date(d).toLocaleString('sv-SE', { dateStyle: 'short', timeStyle: 'short' });
+
+    async function ladda() {
+      const { data, error } = await supabase!.rpc('admin_foretag');
+      if (error) return visa(msg, 'err', svenskaFel(error.message));
+      alla = (data ?? []) as Rad[];
+      for (const s of ['pending', 'approved', 'rejected']) {
+        const n = alla.filter((r) => r.c.status === s).length;
+        $(`n-${s}`).textContent = s === 'pending' ? String(n) : `(${n})`;
+      }
+      $('n-pending').hidden = !alla.some((r) => r.c.status === 'pending');
+      const [i, d] = await Promise.all([
+        supabase!.from('intresse').select('*').order('created_at', { ascending: false }),
+        supabase!.from('ideer').select('*').order('created_at', { ascending: false }),
+      ]);
+      intresse = i.data ?? []; ideer = d.data ?? [];
+      $('n-intresse').textContent = `(${intresse.filter((x) => !x.avregistrerad).length})`;
+      const nyaIdeer = ideer.filter((x) => !x.hanterad).length;
+      $('n-ideer').textContent = String(nyaIdeer); $('n-ideer').hidden = nyaIdeer === 0;
+      rita();
+    }
+
+    function kort(rubrik: string, meta: string, text: string | null, knappar: HTMLElement[]) {
+      const el = document.createElement('div'); el.className = 'arow';
+      const v = document.createElement('div');
+      const h = document.createElement('h3'); h.textContent = rubrik;
+      const m = document.createElement('div'); m.className = 'small muted'; m.textContent = meta;
+      v.append(h, m);
+      if (text) { const p = document.createElement('p'); p.style.cssText = 'margin:.5rem 0 0;white-space:pre-line'; p.textContent = text; v.append(p); }
+      const a = document.createElement('div'); a.className = 'actions'; a.append(...knappar);
+      el.append(v, a);
+      return el;
+    }
+
+    function ritaIntresse(q: string) {
+      const lista = $('lista');
+      const rader = intresse.filter((r) => !q || [r.epost, r.namn, r.foretag, (r.intressen || []).join(' ')].join(' ').toLowerCase().includes(q));
+      if (!rader.length) { const p = document.createElement('p'); p.className = 'empty muted'; p.textContent = 'Inga intresseanmälningar ännu.'; return lista.append(p); }
+      for (const r of rader) {
+        const meta = [r.namn, r.foretag, fmt(r.created_at), r.avregistrerad ? 'AVREGISTRERAD' : ''].filter(Boolean).join(' · ');
+        lista.append(kort(r.epost, meta, (r.intressen || []).join(', ') || null, [
+          knapp(r.avregistrerad ? 'Återaktivera' : 'Avregistrera', 'btn-ghost', () => andra('intresse', r.id, { avregistrerad: !r.avregistrerad })),
+          knapp('Radera', 'btn-danger', () => taBort('intresse', r.id, r.epost)),
+        ]));
+      }
+    }
+
+    function ritaIdeer(q: string) {
+      const lista = $('lista');
+      const rader = ideer.filter((r) => !q || [r.ide, r.namn, r.epost].join(' ').toLowerCase().includes(q))
+        .sort((a, b) => Number(a.hanterad) - Number(b.hanterad));
+      if (!rader.length) { const p = document.createElement('p'); p.className = 'empty muted'; p.textContent = 'Inga idéer ännu.'; return lista.append(p); }
+      for (const r of rader) {
+        const meta = [r.namn || 'Anonym', r.epost, fmt(r.created_at), r.hanterad ? 'Hanterad' : 'Ny'].filter(Boolean).join(' · ');
+        const el = kort(r.hanterad ? 'Idé (hanterad)' : 'Ny idé', meta, r.ide, [
+          knapp(r.hanterad ? 'Markera som ny' : 'Markera hanterad', 'btn-ghost', () => andra('ideer', r.id, { hanterad: !r.hanterad })),
+          knapp('Radera', 'btn-danger', () => taBort('ideer', r.id, 'idén')),
+        ]);
+        if (r.hanterad) el.style.opacity = '.65';
+        lista.append(el);
+      }
+    }
+
+    async function andra(tabell: string, id: string, varden: Record<string, unknown>) {
+      const { error } = await supabase!.from(tabell).update(varden).eq('id', id);
+      if (error) return visa(msg, 'err', svenskaFel(error.message));
+      ladda();
+    }
+    async function taBort(tabell: string, id: string, vad: string) {
+      if (!confirm(`Radera ${vad} permanent?`)) return;
+      const { error } = await supabase!.from(tabell).delete().eq('id', id);
+      if (error) return visa(msg, 'err', svenskaFel(error.message));
+      ladda();
+    }
+
+    function exporteraCsv() {
+      const esc = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+      const rader = intresse.filter((r) => !r.avregistrerad);
+      const csv = ['epost;namn;foretag;intressen;anmald']
+        .concat(rader.map((r) => [r.epost, r.namn, r.foretag, (r.intressen || []).join(', '), r.created_at.slice(0, 10)].map(esc).join(';')))
+        .join('\r\n');
+      const url = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' }));
+      const a = document.createElement('a'); a.href = url; a.download = `intresse-${new Date().toISOString().slice(0, 10)}.csv`; a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    function knapp(text: string, cls: string, fn: () => void) {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = `btn btn-sm ${cls}`; b.textContent = text;
+      b.addEventListener('click', fn);
+      return b;
+    }
+
+    function rita() {
+      const q = ($('sok') as HTMLInputElement).value.trim().toLowerCase();
+      const lista = $('lista'); lista.replaceChildren();
+      $('csv').hidden = flik !== 'intresse';
+      if (flik === 'intresse') return ritaIntresse(q);
+      if (flik === 'ideer') return ritaIdeer(q);
+      const rader = alla.filter((r) => r.c.status === flik).filter((r) =>
+        !q || [r.c.namn, r.c.orgnr, r.agare_epost, r.c.ort, r.c.lan, r.c.bransch].join(' ').toLowerCase().includes(q));
+      if (!rader.length) {
+        const p = document.createElement('p'); p.className = 'empty muted';
+        p.textContent = flik === 'pending' ? 'Inget väntar på granskning.' : 'Inga företag här.';
+        return lista.append(p);
+      }
+      const tpl = $('rad') as HTMLTemplateElement;
+      for (const { c, agare_epost } of rader) {
+        const el = tpl.content.firstElementChild!.cloneNode(true) as HTMLElement;
+        (el.querySelector('[data-f="namn"]') as HTMLElement).textContent = c.namn;
+        const typ = arJuridiskPerson(c.orgnr) ? 'Juridisk person' : 'Enskild firma (personnr – visas ej)';
+        (el.querySelector('[data-f="meta"]') as HTMLElement).textContent =
+          `${c.orgnr} · ${typ} · ${c.bransch} · ${[c.ort, c.lan].filter(Boolean).join(', ')} · registrerad ${fmt(c.created_at)}`;
+
+        const dl = el.querySelector('[data-f="dl"]') as HTMLElement;
+        const falt: [string, unknown][] = [
+          ['Kontoägare', agare_epost], ['Startår', c.startar], ['Anställda', c.anstallda], ['Webb', c.webb],
+          ['Publik e-post', c.epost], ['Telefon', c.telefon], ['Senast ändrad', fmt(c.updated_at)], ['Beskrivning', c.beskrivning],
+        ];
+        for (const [k, v] of falt) {
+          const dt = document.createElement('dt'); dt.className = 'muted'; dt.textContent = k;
+          const dd = document.createElement('dd'); dd.style.margin = '0'; dd.style.whiteSpace = 'pre-line';
+          dd.textContent = v == null || v === '' ? '–' : String(v);
+          dl.append(dt, dd);
+        }
+        const kontroll = document.createElement('a');
+        kontroll.href = `https://www.allabolag.se/${String(c.orgnr).replace('-', '')}`;
+        kontroll.target = '_blank'; kontroll.rel = 'noopener'; kontroll.textContent = 'Kontrollera på Allabolag →';
+        const dt = document.createElement('dt'); const dd = document.createElement('dd'); dd.style.margin = '0';
+        if (arJuridiskPerson(c.orgnr)) { dd.append(kontroll); dl.append(dt, dd); }
+
+        const act = el.querySelector('.actions') as HTMLElement;
+        if (c.status !== 'approved') act.append(knapp('Godkänn', 'btn-ok', () => satt(c.id, 'approved')));
+        if (c.status !== 'rejected') act.append(knapp('Avslå', 'btn-ghost', () => satt(c.id, 'rejected')));
+        if (c.status === 'approved') {
+          const a = document.createElement('a'); a.href = `/foretag/${c.slug}/`; a.target = '_blank'; a.className = 'btn btn-sm btn-ghost'; a.textContent = 'Visa';
+          act.append(a);
+        }
+        act.append(knapp('Radera', 'btn-danger', () => radera(c.id, c.namn)));
+        lista.append(el);
+      }
+    }
+
+    async function satt(id: string, status: string) {
+      const { error } = await supabase!.from('companies').update({ status }).eq('id', id);
+      if (error) return visa(msg, 'err', svenskaFel(error.message));
+      visa(msg, 'ok', status === 'approved' ? 'Godkänt. Sajten byggs om, profilen syns om några minuter.' : 'Avslaget.');
+      bygg(true);
+      ladda();
+    }
+
+    async function radera(id: string, namn: string) {
+      if (!confirm(`Radera ${namn} från registret? Kontot finns kvar.`)) return;
+      const { error } = await supabase!.from('companies').delete().eq('id', id);
+      if (error) return visa(msg, 'err', svenskaFel(error.message));
+      visa(msg, 'ok', 'Raderat.');
+      bygg(true);
+      ladda();
+    }
+
+    async function bygg(tyst = false) {
+      const res = await fetch('/.netlify/functions/rebuild', { method: 'POST', headers: { Authorization: `Bearer ${token}` } }).catch(() => null);
+      if (!tyst) visa(msg, res?.ok ? 'ok' : 'err', res?.ok ? 'Publicering startad. Klart om några minuter.' : 'Kunde inte starta publiceringen. Är NETLIFY_BUILD_HOOK satt?');
+    }
+
+    async function init() {
+      if (!supabase) { $('info').textContent = 'Supabase är inte konfigurerat.'; return; }
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) { location.href = '/logga-in/?next=/admin/'; return; }
+      token = session.access_token;
+      const { data: admin } = await supabase.rpc('is_admin');
+      if (!admin) { $('info').textContent = 'Du har inte behörighet till admin.'; return; }
+      $('info').textContent = `Inloggad som ${session.user.email}`;
+      $('app').hidden = false;
+      flik = $('app').dataset.start || 'pending';
+      $('tabs').querySelectorAll('button').forEach((x) => x.setAttribute('aria-selected', String(x.dataset.s === flik)));
+
+      $('tabs').addEventListener('click', (e) => {
+        const b = (e.target as HTMLElement).closest('button'); if (!b) return;
+        flik = b.dataset.s!;
+        $('tabs').querySelectorAll('button').forEach((x) => x.setAttribute('aria-selected', String(x === b)));
+        rita();
+      });
+      $('sok').addEventListener('input', rita);
+      $('publicera').addEventListener('click', () => bygg());
+      $('csv').addEventListener('click', exporteraCsv);
+      ladda();
+    }
+    init();
+  </script>
+</Base>
