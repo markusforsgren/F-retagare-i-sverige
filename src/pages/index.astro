@@ -1,0 +1,95 @@
+---
+import Base from '../layouts/Base.astro';
+import CompanyCard from '../components/CompanyCard.astro';
+import { godkandaForetag } from '../lib/companies';
+import { LAN } from '../lib/data';
+import { SITE } from '../config';
+import Forlansering from '../components/Forlansering.astro';
+
+const alla = SITE.lanserad ? await godkandaForetag() : [];
+const senaste = [...alla].sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 6);
+const antalLan = new Set(alla.map((c) => c.lan)).size;
+const snittAr = alla.filter((c) => c.startar).length
+  ? Math.round(alla.filter((c) => c.startar).reduce((s, c) => s + (new Date().getFullYear() - c.startar!), 0) / alla.filter((c) => c.startar).length)
+  : null;
+---
+<Base>
+{SITE.lanserad ? (<>
+  <section class="hero">
+    <div class="wrap">
+      <p class="eyebrow">Register & mötesplats</p>
+      <h1>Svenska företag som <em>redan är igång.</em></h1>
+      <p class="lead">Företagare i Sverige samlar etablerade företag i hela landet. Syns i registret, hitta leverantörer och samarbetspartner och kom i kontakt med andra som drivit företag i några år.</p>
+      <div class="actions">
+        <a class="btn" href="/bli-medlem/">Lägg till ditt företag</a>
+        <a class="btn btn-ghost" href="/foretag/">Sök i registret</a>
+      </div>
+      {alla.length > 0 && (
+        <div class="stats">
+          <div><b>{alla.length}</b><span>företag i registret</span></div>
+          <div><b>{antalLan}</b><span>av {LAN.length} län</span></div>
+          {snittAr !== null && <div><b>{snittAr} år</b><span>i snitt i drift</span></div>}
+        </div>
+      )}
+    </div>
+  </section>
+
+  <section class="block">
+    <div class="wrap">
+      <p class="eyebrow">Därför är du med</p>
+      <h2>Ett nätverk för vardagen efter starten</h2>
+      <div class="grid3">
+        <div class="feature">
+          <p class="num">01</p>
+          <h3>Bli hittad</h3>
+          <p>En egen profil i registret med bransch, ort och kontaktvägar. Indexeras av sökmotorer och länkar till din webbplats.</p>
+        </div>
+        <div class="feature">
+          <p class="num">02</p>
+          <h3>Hitta rätt partner</h3>
+          <p>Sök på bransch och län när du behöver en underleverantör, en samarbetspartner eller någon att remittera kunder till.</p>
+        </div>
+        <div class="feature">
+          <p class="num">03</p>
+          <h3>Granskat, inte en katalog</h3>
+          <p>Varje företag kontrolleras innan det publiceras. Inga annonsfarmar, inga påhittade bolag.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="block alt">
+    <div class="wrap">
+      <div style="display:flex;justify-content:space-between;align-items:end;gap:1rem;flex-wrap:wrap;margin-bottom:1.25rem">
+        <div>
+          <p class="eyebrow">Nya i registret</p>
+          <h2 style="margin:0">Senast godkända företag</h2>
+        </div>
+        {alla.length > 0 && <a href="/foretag/">Se alla {alla.length} →</a>}
+      </div>
+      {senaste.length > 0 ? (
+        <div class="cards">{senaste.map((c) => <CompanyCard c={c} />)}</div>
+      ) : (
+        <div class="empty">
+          <h3>Registret öppnar nu</h3>
+          <p class="muted">Bli ett av de första företagen som syns här.</p>
+          <a class="btn" href="/bli-medlem/">Lägg till ditt företag</a>
+        </div>
+      )}
+    </div>
+  </section>
+
+  <section class="cta-band">
+    <div class="wrap">
+      <h2>Kostnadsfritt att synas. Tar fem minuter.</h2>
+      <a class="btn" href="/bli-medlem/">Bli medlem</a>
+    </div>
+  </section>
+
+  <section class="block">
+    <div class="narrow" style="text-align:center">
+      <p class="muted">Har du precis startat? <a href={SITE.systersajt.url}>{SITE.systersajt.namn}</a> är till för dig som är i ditt första eller andra år.</p>
+    </div>
+  </section>
+</>) : <Forlansering />}
+</Base>

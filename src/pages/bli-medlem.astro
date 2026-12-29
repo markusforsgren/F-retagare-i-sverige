@@ -1,0 +1,80 @@
+---
+import Base from '../layouts/Base.astro';
+import CompanyFields from '../components/CompanyFields.astro';
+---
+<Base title="Bli medlem" description="Lägg till ditt företag i Företagare i Sverige. Kostnadsfritt och granskat.">
+  <div class="narrow page-head">
+    <p class="eyebrow">Bli medlem</p>
+    <h1>Lägg till ditt företag</h1>
+    <p class="muted">Kostnadsfritt. Vi granskar uppgifterna och publicerar din profil, oftast inom ett dygn.</p>
+  </div>
+  <div class="narrow" style="padding-bottom:4rem">
+    <div id="msg" class="msg" hidden role="status"></div>
+    <form id="reg" class="panel" novalidate>
+      <fieldset>
+        <legend>Ditt konto</legend>
+        <label>Ditt namn *
+          <input name="kontaktnamn" required maxlength="100" autocomplete="name" />
+        </label>
+        <div class="row">
+          <label>E-post för inloggning *
+            <input name="email" type="email" required autocomplete="email" />
+            <span class="hint">Visas inte publikt.</span>
+          </label>
+          <label>Lösenord *
+            <input name="password" type="password" required minlength="8" autocomplete="new-password" />
+            <span class="hint">Minst 8 tecken.</span>
+          </label>
+        </div>
+      </fieldset>
+
+      <CompanyFields />
+
+      <label class="check"><input type="checkbox" name="villkor" required />
+        <span>Jag har läst <a href="/integritetspolicy/" target="_blank">integritetspolicyn</a> och har rätt att registrera företaget.</span>
+      </label>
+      <button class="btn" type="submit">Skapa konto</button>
+      <p class="small muted" style="margin-top:1rem">Har du redan ett konto? <a href="/logga-in/">Logga in</a></p>
+    </form>
+  </div>
+
+  <script>
+    import { supabase } from '../lib/supabase';
+    import { lasForetag, visa, svenskaFel } from '../lib/form';
+
+    const form = document.getElementById('reg') as HTMLFormElement;
+    const msg = document.getElementById('msg') as HTMLElement;
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!supabase) return visa(msg, 'err', 'Registreringen är inte igång ännu. Försök igen senare.');
+      if (!form.reportValidity()) return;
+      let foretag;
+      try { foretag = lasForetag(form); } catch (err) { return visa(msg, 'err', (err as Error).message); }
+
+      const fd = new FormData(form);
+      const btn = form.querySelector('button[type="submit"]') as HTMLButtonElement;
+      btn.disabled = true; btn.textContent = 'Skapar konto …';
+
+      const { data, error } = await supabase.auth.signUp({
+        email: String(fd.get('email')).trim(),
+        password: String(fd.get('password')),
+        options: {
+          emailRedirectTo: `${location.origin}/konto/`,
+          data: { kontaktnamn: String(fd.get('kontaktnamn')).trim(), ...foretag },
+        },
+      });
+
+      btn.disabled = false; btn.textContent = 'Skapa konto';
+      if (error) return visa(msg, 'err', svenskaFel(error.message));
+
+      // Supabase returnerar en användare utan identiteter om e-posten redan finns
+      if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0)
+        return visa(msg, 'err', 'Det finns redan ett konto med den e-postadressen. Logga in i stället.');
+
+      form.hidden = true;
+      if (data.session) { location.href = '/konto/?ny=1'; return; }
+      visa(msg, 'ok', 'Klart! Vi har skickat ett mejl med en bekräftelselänk. Klicka på den så är ditt konto aktivt. Hittar du inget mejl, kolla skräpposten.');
+    });
+  </script>
+</Base>

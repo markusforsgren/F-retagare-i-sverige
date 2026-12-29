@@ -1,0 +1,24 @@
+---
+import Base from '../layouts/Base.astro';
+import { SITE } from '../config';
+---
+<Base title="Om oss" description="Företagare i Sverige är registret och mötesplatsen för etablerade svenska företag.">
+  <div class="narrow page-head">
+    <p class="eyebrow">Om oss</p>
+    <h1>Till för företag som redan är igång</h1>
+  </div>
+  <div class="narrow" style="padding-bottom:4rem;font-size:1.08rem">
+    <p>Det finns mycket stöd för den som ska starta företag. Efter de första åren blir det tunnare. Då handlar frågorna om att hitta rätt partner, nå nya kunder och utvecklas, inte om hur man registrerar en firma.</p>
+    <p>{SITE.namn} samlar företag som har varit igång ett tag i ett granskat register. Varje profil kontrolleras innan den publiceras, så att den som söker en leverantör eller samarbetspartner hittar riktiga företag.</p>
+    <h2 style="margin-top:2rem">Så fungerar det</h2>
+    <ol>
+      <li>Du skapar ett konto och fyller i uppgifter om företaget.</li>
+      <li>Vi granskar uppgifterna, oftast inom ett dygn.</li>
+      <li>Profilen publiceras i registret och kan hittas via sökmotorer.</li>
+      <li>Du kan ändra eller ta bort profilen när du vill under <a href="/konto/">Mitt konto</a>.</li>
+    </ol>
+    <p>Har du precis startat? Systersajten <a href={SITE.systersajt.url}>{SITE.systersajt.namn}</a> är till för dig i dina första två år.</p>
+    <h2 style="margin-top:2rem">Kontakt</h2>
+    <p>{SITE.namn} drivs av {SITE.bolag}, org.nr {SITE.orgnr}.<br />E-post: <a href={`mailto:${SITE.epost}`}>{SITE.epost}</a></p>
+  </div>
+</Base>

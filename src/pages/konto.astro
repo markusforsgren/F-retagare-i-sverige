@@ -1,0 +1,136 @@
+---
+import Base from '../layouts/Base.astro';
+import CompanyFields from '../components/CompanyFields.astro';
+---
+<Base title="Mitt konto" noindex>
+  <div class="narrow page-head">
+    <p class="eyebrow">Mitt konto</p>
+    <h1 id="rubrik">Laddar …</h1>
+    <p class="muted" id="inloggad-som"></p>
+  </div>
+  <div class="narrow" style="padding-bottom:4rem">
+    <div id="msg" class="msg" hidden role="status"></div>
+
+    <div id="status-panel" class="panel" style="margin-bottom:1.25rem" hidden>
+      <p style="margin:0"><span class="status" id="status-chip"></span> <span id="status-text"></span></p>
+      <p style="margin:.75rem 0 0" id="profil-lank" hidden><a href="#">Visa din publika profil →</a></p>
+    </div>
+
+    <form id="foretag" class="panel" hidden novalidate>
+      <CompanyFields />
+      <button class="btn" type="submit" id="spara">Spara</button>
+    </form>
+
+    <div class="panel" style="margin-top:1.25rem" id="konto-panel" hidden>
+      <h3>Konto</h3>
+      <p style="display:flex;gap:.75rem;flex-wrap:wrap;margin:0">
+        <button class="btn btn-ghost btn-sm" id="logout" type="button">Logga ut</button>
+        <button class="btn btn-danger btn-sm" id="radera" type="button">Radera konto och företag</button>
+      </p>
+      <p class="small muted" style="margin:.75rem 0 0">Radering tar bort ditt konto, din profil och ditt företag från registret direkt. Det går inte att ångra.</p>
+    </div>
+  </div>
+
+  <script>
+    import { supabase } from '../lib/supabase';
+    import { lasForetag, tillRad, fyllForetag, visa, svenskaFel } from '../lib/form';
+
+    const $ = (id: string) => document.getElementById(id) as HTMLElement;
+    const form = $('foretag') as HTMLFormElement;
+    const msg = $('msg');
+    let foretagId: string | null = null;
+    let status: string | null = null;
+
+    const STATUS: Record<string, [string, string]> = {
+      pending:  ['Granskas', 'Vi går igenom uppgifterna och publicerar profilen så snart vi kan, oftast inom ett dygn.'],
+      approved: ['Publicerad', 'Ditt företag syns i registret. Ändringar du sparar syns på profilen inom några minuter.'],
+      rejected: ['Ej godkänd', 'Vi kunde inte godkänna uppgifterna. Rätta dem och spara så granskar vi igen, eller kontakta oss.'],
+    };
+
+    function visaStatus(s: string, slug?: string) {
+      status = s;
+      const [chip, text] = STATUS[s] ?? ['', ''];
+      const c = $('status-chip'); c.className = `status ${s}`; c.textContent = chip;
+      $('status-text').textContent = text;
+      $('status-panel').hidden = false;
+      const l = $('profil-lank');
+      l.hidden = s !== 'approved' || !slug;
+      if (slug) (l.querySelector('a') as HTMLAnchorElement).href = `/foretag/${slug}/`;
+    }
+
+    async function init() {
+      if (!supabase) { $('rubrik').textContent = 'Inte igång ännu'; return; }
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) { location.href = '/logga-in/?next=/konto/'; return; }
+
+      $('inloggad-som').textContent = `Inloggad som ${session.user.email}`;
+      $('konto-panel').hidden = false;
+
+      const { data, error } = await supabase.rpc('eget_foretag');
+      if (error) { visa(msg, 'err', svenskaFel(error.message)); return; }
+      const rad = (data ?? [])[0];
+
+      if (rad) {
+        foretagId = rad.id;
+        $('rubrik').textContent = rad.namn;
+        fyllForetag(form, rad);
+        // Org.nr kan bara ändras av admin
+        const o = form.elements.namedItem('orgnr') as HTMLInputElement;
+        o.readOnly = true;
+        o.insertAdjacentHTML('afterend', '<span class="hint">Kontakta oss om org.nr behöver ändras.</span>');
+        visaStatus(rad.status, rad.slug);
+      } else {
+        $('rubrik').textContent = 'Lägg till ditt företag';
+        visa(msg, 'info', 'Ditt konto är klart. Fyll i uppgifterna om ditt företag så granskar vi dem.');
+        const m = session.user.user_metadata ?? {};
+        fyllForetag(form, m);
+        $('spara').textContent = 'Skicka för granskning';
+      }
+      form.hidden = false;
+      if (new URLSearchParams(location.search).get('ny') && rad) visa(msg, 'ok', 'Välkommen! Ditt konto är skapat och företaget ligger för granskning.');
+    }
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!supabase || !form.reportValidity()) return;
+      let d; try { d = lasForetag(form); } catch (err) { return visa(msg, 'err', (err as Error).message); }
+      const rad = tillRad(d);
+      const btn = $('spara') as HTMLButtonElement; btn.disabled = true;
+
+      let error;
+      if (foretagId) {
+        delete rad.orgnr;
+        // En avslagen profil skickas automatiskt för ny granskning när den ändras (se databasen)
+        ({ error } = await supabase.from('companies').update(rad).eq('id', foretagId));
+      } else {
+        const { data: { user } } = await supabase.auth.getUser();
+        ({ error } = await supabase.from('companies').insert({ ...rad, owner: user!.id }));
+      }
+      btn.disabled = false;
+      if (error) return visa(msg, 'err', svenskaFel(error.message));
+
+      if (!foretagId) { location.href = '/konto/?ny=1'; return; }
+      visa(msg, 'ok', 'Sparat.');
+      if (status === 'approved') {
+        const { data: { session } } = await supabase.auth.getSession();
+        fetch('/.netlify/functions/rebuild', { method: 'POST', headers: { Authorization: `Bearer ${session?.access_token}` } }).catch(() => {});
+      }
+      init();
+    });
+
+    $('logout').addEventListener('click', async () => { await supabase?.auth.signOut(); location.href = '/'; });
+
+    $('radera').addEventListener('click', async () => {
+      if (!supabase) return;
+      const svar = prompt('Skriv RADERA för att ta bort ditt konto och företag permanent.');
+      if (svar?.trim().toUpperCase() !== 'RADERA') return;
+      const { data: { session } } = await supabase.auth.getSession();
+      const res = await fetch('/.netlify/functions/radera-konto', { method: 'POST', headers: { Authorization: `Bearer ${session?.access_token}` } });
+      if (!res.ok) return visa(msg, 'err', 'Det gick inte att radera kontot. Kontakta oss så hjälper vi dig.');
+      await supabase.auth.signOut();
+      location.href = '/?raderad=1';
+    });
+
+    init();
+  </script>
+</Base>

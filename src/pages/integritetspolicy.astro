@@ -1,0 +1,45 @@
+---
+import Base from '../layouts/Base.astro';
+import { SITE } from '../config';
+---
+<Base title="Integritetspolicy" description={`Hur ${SITE.namn} behandlar personuppgifter.`}>
+  <div class="narrow page-head">
+    <p class="eyebrow">Integritetspolicy</p>
+    <h1>Så hanterar vi dina uppgifter</h1>
+    <p class="muted small">Senast uppdaterad: december 2026</p>
+  </div>
+  <div class="narrow" style="padding-bottom:4rem">
+    <h2>Personuppgiftsansvarig</h2>
+    <p>{SITE.bolag}, org.nr {SITE.orgnr}. Kontakt: <a href={`mailto:${SITE.epost}`}>{SITE.epost}</a>.</p>
+
+    <h2>Vilka uppgifter vi behandlar</h2>
+    <ul>
+      <li><b>Konto:</b> namn, e-postadress och lösenord (lagras krypterat). Visas aldrig publikt.</li>
+      <li><b>Företag:</b> namn, organisationsnummer, bransch, län, ort, startår, antal anställda och beskrivning.</li>
+      <li><b>Publika kontaktuppgifter:</b> webbplats, e-post och telefon som du själv väljer att visa.</li>
+      <li><b>Intresseanmälan:</b> e-post och, om du vill, namn, företag och vad du är intresserad av.</li>
+      <li><b>Idélådan:</b> din idé och, om du vill, namn och e-post så att vi kan återkomma.</li>
+    </ul>
+    <p>Driver du enskild firma är organisationsnumret ditt personnummer. Det används bara för att kontrollera företaget och visas aldrig publikt eller i sökmotorer.</p>
+
+    <h2>Varför och med vilken rättslig grund</h2>
+    <ul>
+      <li><b>Avtal:</b> för att skapa ditt konto och visa din företagsprofil (artikel 6.1 b GDPR).</li>
+      <li><b>Samtycke:</b> för mejlutskick till dig som anmält intresse (artikel 6.1 a). Du kan när som helst återkalla samtycket genom att svara på ett mejl eller kontakta oss.</li>
+      <li><b>Berättigat intresse:</b> för att granska att företag är äkta, hålla registret fritt från missbruk och läsa och svara på idéer (artikel 6.1 f).</li>
+    </ul>
+
+    <h2>Var uppgifterna lagras</h2>
+    <p>Uppgifterna lagras hos Supabase (databas och inloggning) och webbplatsen levereras via Netlify. Båda är personuppgiftsbiträden till oss. Välj en databasregion inom EU när ni sätter upp tjänsten.</p>
+
+    <h2>Hur länge</h2>
+    <p>Intresseanmälningar sparas tills du avregistrerar dig. Idéer sparas så länge de är aktuella för utvecklingen av sajten, högst 24 månader.</p>
+    <p>Kontouppgifter sparas så länge du har ett konto. Raderar du kontot under Mitt konto tas konto, profil och företag bort direkt. Säkerhetskopior skrivs över inom 30 dagar.</p>
+
+    <h2>Dina rättigheter</h2>
+    <p>Du har rätt att få tillgång till, rätta, radera och flytta dina uppgifter samt invända mot behandling. Det mesta kan du göra själv under Mitt konto. Kontakta oss för resten. Du kan också klaga hos Integritetsskyddsmyndigheten (IMY).</p>
+
+    <h2>Cookies</h2>
+    <p>Vi använder inga spårningscookies. Inloggningen sparas lokalt i din webbläsare så att du förblir inloggad.</p>
+  </div>
+</Base>

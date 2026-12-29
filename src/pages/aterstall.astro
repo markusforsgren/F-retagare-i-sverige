@@ -1,0 +1,30 @@
+---
+import Base from '../layouts/Base.astro';
+---
+<Base title="Nytt lösenord" noindex>
+  <div class="narrow page-head" style="max-width:460px"><h1>Välj nytt lösenord</h1></div>
+  <div class="narrow" style="max-width:460px;padding-bottom:4rem">
+    <div id="msg" class="msg" hidden role="status"></div>
+    <form id="pw" class="panel">
+      <label>Nytt lösenord <input name="password" type="password" required minlength="8" autocomplete="new-password" /><span class="hint">Minst 8 tecken.</span></label>
+      <button class="btn" type="submit" style="width:100%">Spara lösenord</button>
+    </form>
+  </div>
+  <script>
+    import { supabase } from '../lib/supabase';
+    import { visa, svenskaFel } from '../lib/form';
+    const form = document.getElementById('pw') as HTMLFormElement;
+    const msg = document.getElementById('msg') as HTMLElement;
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!supabase || !form.reportValidity()) return;
+      const { data } = await supabase.auth.getSession();
+      if (!data.session) return visa(msg, 'err', 'Länken har gått ut. Begär en ny under "Glömt lösenordet?".');
+      const { error } = await supabase.auth.updateUser({ password: String(new FormData(form).get('password')) });
+      if (error) return visa(msg, 'err', svenskaFel(error.message));
+      form.hidden = true;
+      visa(msg, 'ok', 'Lösenordet är sparat. Du är inloggad.');
+      setTimeout(() => (location.href = '/konto/'), 1500);
+    });
+  </script>
+</Base>
