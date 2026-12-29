@@ -1,0 +1,73 @@
+---
+import Base from '../../layouts/Base.astro';
+import CompanyCard from '../../components/CompanyCard.astro';
+import { godkandaForetag } from '../../lib/companies';
+import { LAN, BRANSCHER } from '../../lib/data';
+const alla = await godkandaForetag();
+---
+<Base title="Företagsregistret" description="Sök bland granskade svenska företag efter bransch och län.">
+  <div class="wrap page-head">
+    <p class="eyebrow">Företagsregistret</p>
+    <h1>Hitta företag i hela Sverige</h1>
+    <p class="muted">Alla företag är granskade innan de publiceras. Filtrera på bransch och län.</p>
+
+    <form class="filters" role="search" id="filter">
+      <label>Sök
+        <input type="search" name="q" placeholder="Företagsnamn, ort eller tjänst" autocomplete="off" />
+      </label>
+      <label>Bransch
+        <select name="bransch"><option value="">Alla branscher</option>{BRANSCHER.map((b) => <option>{b}</option>)}</select>
+      </label>
+      <label>Län
+        <select name="lan"><option value="">Hela Sverige</option>{LAN.map((l) => <option>{l}</option>)}</select>
+      </label>
+    </form>
+    <p class="count" id="count" aria-live="polite">{alla.length} företag</p>
+  </div>
+
+  <div class="wrap" style="padding-bottom:4rem">
+    {alla.length > 0 ? (
+      <div class="cards" id="list">{alla.map((c) => <CompanyCard c={c} />)}</div>
+    ) : (
+      <div class="empty"><h3>Inga företag ännu</h3><p class="muted">Registret har precis öppnat.</p><a class="btn" href="/bli-medlem/">Lägg till ditt företag</a></div>
+    )}
+    <div class="empty" id="none" hidden><h3>Inga träffar</h3><p class="muted">Prova en annan bransch eller hela Sverige.</p></div>
+  </div>
+
+  <script>
+    const form = document.getElementById('filter') as HTMLFormElement | null;
+    const cards = [...document.querySelectorAll<HTMLElement>('#list .ccard')];
+    const count = document.getElementById('count')!;
+    const none = document.getElementById('none')!;
+    const params = new URLSearchParams(location.search);
+
+    function apply() {
+      if (!form) return;
+      const fd = new FormData(form);
+      const q = String(fd.get('q') || '').trim().toLowerCase();
+      const b = String(fd.get('bransch') || '');
+      const l = String(fd.get('lan') || '');
+      let n = 0;
+      for (const c of cards) {
+        const show = (!q || c.dataset.text!.includes(q)) && (!b || c.dataset.bransch === b) && (!l || c.dataset.lan === l);
+        c.hidden = !show;
+        if (show) n++;
+      }
+      count.textContent = `${n} företag`;
+      none.hidden = n > 0 || cards.length === 0;
+      const u = new URLSearchParams();
+      if (q) u.set('q', q); if (b) u.set('bransch', b); if (l) u.set('lan', l);
+      history.replaceState(null, '', u.toString() ? `?${u}` : location.pathname);
+    }
+
+    if (form) {
+      for (const k of ['q', 'bransch', 'lan']) {
+        const el = form.elements.namedItem(k) as HTMLInputElement | null;
+        if (el && params.get(k)) el.value = params.get(k)!;
+      }
+      form.addEventListener('input', apply);
+      form.addEventListener('submit', (e) => { e.preventDefault(); apply(); });
+      apply();
+    }
+  </script>
+</Base>
