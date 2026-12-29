@@ -1,0 +1,4 @@
+User-agent: *
+Disallow: /admin/
+Disallow: /konto/
+Sitemap: https://foretagareisverige.se/sitemap-index.xml
