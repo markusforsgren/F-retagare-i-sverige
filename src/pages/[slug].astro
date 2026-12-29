@@ -1,0 +1,55 @@
+---
+import Base from '../../layouts/Base.astro';
+import { godkandaForetag } from '../../lib/companies';
+import { aldersText, normUrl, type Company } from '../../lib/data';
+
+export async function getStaticPaths() {
+  const alla = await godkandaForetag();
+  return alla.map((c) => ({ params: { slug: c.slug }, props: { c } }));
+}
+const { c } = Astro.props as { c: Company };
+const webb = c.webb ? normUrl(c.webb) : '';
+const desc = (c.beskrivning || `${c.namn} – ${c.bransch} i ${c.ort ?? c.lan}.`).slice(0, 155);
+const ld = {
+  '@context': 'https://schema.org',
+  '@type': 'Organization',
+  name: c.namn,
+  ...(c.orgnr_publik ? { taxID: c.orgnr_publik } : {}),
+  ...(webb ? { url: webb } : {}),
+  ...(c.epost ? { email: c.epost } : {}),
+  ...(c.telefon ? { telephone: c.telefon } : {}),
+  ...(c.startar ? { foundingDate: String(c.startar) } : {}),
+  ...(c.beskrivning ? { description: c.beskrivning } : {}),
+  address: { '@type': 'PostalAddress', addressLocality: c.ort ?? undefined, addressRegion: c.lan, addressCountry: 'SE' },
+};
+---
+<Base title={c.namn} description={desc}>
+  <script type="application/ld+json" slot="head" set:html={JSON.stringify(ld).replace(/</g, '\\u003c')} />
+  <header class="profile-head">
+    <div class="wrap">
+      <p class="small"><a href="/foretag/">← Företagsregistret</a></p>
+      <div class="tags" style="margin-bottom:.75rem"><span class="tag">{c.bransch}</span><span class="tag">{c.lan}</span></div>
+      <h1>{c.namn}</h1>
+      <p style="color:#d6dce7;margin:0">{[c.ort, c.lan].filter(Boolean).join(', ')}{c.startar ? ` · ${aldersText(c.startar)}` : ''}</p>
+    </div>
+  </header>
+  <div class="wrap profile-grid">
+    <article>
+      <h2>Om företaget</h2>
+      {c.beskrivning ? <p class="prose">{c.beskrivning}</p> : <p class="muted">Företaget har inte lagt till någon beskrivning ännu.</p>}
+      <p style="margin-top:2rem"><a href={`/foretag/?bransch=${encodeURIComponent(c.bransch)}&lan=${encodeURIComponent(c.lan)}`}>Fler företag inom {c.bransch.toLowerCase()} i {c.lan} →</a></p>
+    </article>
+    <aside class="facts">
+      <h3>Fakta</h3>
+      <dl>
+        {c.orgnr_publik && (<><dt>Org.nr</dt><dd>{c.orgnr_publik}</dd></>)}
+        {c.startar && (<><dt>Startår</dt><dd>{c.startar}</dd></>)}
+        {c.anstallda && (<><dt>Anställda</dt><dd>{c.anstallda}</dd></>)}
+        {webb && (<><dt>Webb</dt><dd><a href={webb} rel="noopener nofollow ugc" target="_blank">{webb.replace(/^https?:\/\//, '').replace(/\/$/, '')}</a></dd></>)}
+        {c.epost && (<><dt>E-post</dt><dd><a href={`mailto:${c.epost}`}>{c.epost}</a></dd></>)}
+        {c.telefon && (<><dt>Telefon</dt><dd><a href={`tel:${c.telefon.replace(/[^\d+]/g, '')}`}>{c.telefon}</a></dd></>)}
+      </dl>
+      {c.orgnr_publik && <p class="small muted" style="margin:1rem 0 0">Kontrollera gärna uppgifterna hos <a href="https://www.allabolag.se/" rel="noopener" target="_blank">Allabolag</a> eller Bolagsverket.</p>}
+    </aside>
+  </div>
+</Base>
