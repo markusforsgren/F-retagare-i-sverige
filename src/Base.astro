@@ -1,0 +1,106 @@
+---
+import '../styles/global.css';
+import { SITE } from '../config';
+
+interface Props { title?: string; description?: string; noindex?: boolean; }
+const { title, description = `${SITE.namn} – mötesplatsen och registret för svenska företag som redan är igång.`, noindex = false } = Astro.props;
+const fullTitle = title ? `${title} · ${SITE.namn}` : `${SITE.namn} – ${SITE.slogan}`;
+const canonical = new URL(Astro.url.pathname, Astro.site);
+const path = Astro.url.pathname;
+const active = (p: string) => (path === p || path.startsWith(p + '/') ? 'page' : undefined);
+---
+<!doctype html>
+<html lang="sv">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>{fullTitle}</title>
+  <meta name="description" content={description} />
+  <link rel="canonical" href={canonical} />
+  {noindex && <meta name="robots" content="noindex" />}
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content={fullTitle} />
+  <meta property="og:description" content={description} />
+  <meta property="og:url" content={canonical} />
+  <meta property="og:locale" content="sv_SE" />
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <meta property="og:image" content={new URL("/logo.png", Astro.site)} />
+  <meta name="theme-color" content="#001632" />
+  <link rel="sitemap" href="/sitemap-index.xml" />
+  <slot name="head" />
+</head>
+<body>
+  <a class="skip" href="#main">Hoppa till innehållet</a>
+  <header class="site-header">
+    <div class="wrap bar">
+      <a class="brand" href="/" aria-label={`${SITE.namn} – startsida`}>
+        <img src="/logo.webp" alt={SITE.namn} width="93" height="46" />
+      </a>
+      <nav class="nav" aria-label="Huvudmeny">
+        {SITE.lanserad ? (
+          <>
+            <a href="/foretag/" aria-current={active('/foretag')}>Företagsregistret</a>
+            <a href="/om/" aria-current={active('/om')}>Om oss</a>
+            <a href="/logga-in/" class="nav-login" data-auth="out">Logga in</a>
+            <a href="/konto/" class="nav-login" data-auth="in" hidden>Mitt konto</a>
+            <a href="/admin/" data-auth="admin" hidden>Admin</a>
+            <a href="/bli-medlem/" class="btn btn-sm" data-auth="out">Bli medlem</a>
+          </>
+        ) : (
+          <>
+            <a href="/#behov">Vad företagare behöver</a>
+            <a href="/#ideer">Idélådan</a>
+            <a href="/admin/" data-auth="admin" hidden>Admin</a>
+            <a href="/#intresse" class="btn btn-sm">Anmäl intresse</a>
+          </>
+        )}
+      </nav>
+    </div>
+  </header>
+
+  <main id="main"><slot /></main>
+
+  <footer class="site-footer">
+    <div class="wrap foot">
+      <div>
+        <img class="foot-logo" src="/logo-vit.webp" alt={SITE.namn} width="129" height="64" loading="lazy" />
+        <p class="muted">{SITE.slogan} Ett register och en mötesplats för företag med några år på nacken.</p>
+      </div>
+      <nav aria-label="Sidfot">
+        {SITE.lanserad ? (
+          <>
+            <a href="/foretag/">Företagsregistret</a>
+            <a href="/bli-medlem/">Bli medlem</a>
+          </>
+        ) : (
+          <>
+            <a href="/#intresse">Anmäl intresse</a>
+            <a href="/#ideer">Idélådan</a>
+          </>
+        )}
+        <a href="/om/">Om oss</a>
+        <a href="/integritetspolicy/">Integritetspolicy</a>
+      </nav>
+      <div class="muted small">
+        <p>Startat nyligen? Gå till <a href={SITE.systersajt.url}>{SITE.systersajt.namn}</a>.</p>
+        <p>{SITE.bolag} · org.nr {SITE.orgnr}<br /><a href={`mailto:${SITE.epost}`}>{SITE.epost}</a></p>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    import { supabase } from '../lib/supabase';
+    (async () => {
+      if (!supabase) return;
+      const { data } = await supabase.auth.getSession();
+      const inloggad = Boolean(data.session);
+      document.querySelectorAll<HTMLElement>('[data-auth="out"]').forEach((el) => (el.hidden = inloggad));
+      document.querySelectorAll<HTMLElement>('[data-auth="in"]').forEach((el) => (el.hidden = !inloggad));
+      if (inloggad) {
+        const { data: admin } = await supabase.rpc('is_admin');
+        document.querySelectorAll<HTMLElement>('[data-auth="admin"]').forEach((el) => (el.hidden = !admin));
+      }
+    })();
+  </script>
+</body>
+</html>
