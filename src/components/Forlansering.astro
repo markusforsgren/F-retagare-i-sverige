@@ -1,0 +1,142 @@
+---
+// Startsidan under förlanseringen (SITE.lanserad = false).
+import { SITE } from '../config';
+import { INTRESSEN } from '../lib/data';
+
+const BEHOV = [
+  ['Fler kunder', 'Att synas där kunderna faktiskt letar, med en tydlig bild av vad du gör och var du finns.'],
+  ['Rätt kontakter', 'Leverantörer, underleverantörer och samarbetspartner du kan lita på, gärna nära dig.'],
+  ['Någon att bolla med', 'Andra företagare som redan varit med om samma sak och kan säga hur de löste det.'],
+  ['Koll på regler och ekonomi', 'Moms, avtal, försäkringar och att anställa, förklarat på svenska utan krångel.'],
+  ['Mer tid', 'Mindre administration. Verktyg, mallar och förmåner som sparar timmar varje månad.'],
+  ['Synlighet där du bor', 'Lokala reportage och en plats att berätta om företaget och människorna bakom.'],
+];
+---
+<section class="hero hero-launch">
+  <div class="wrap">
+    <p class="eyebrow">Öppnar snart</p>
+    <h1>En mötesplats för alla som driver <em>företag i Sverige.</em></h1>
+    <svg class="swoosh" viewBox="0 0 320 30" aria-hidden="true"><path d="M6 24 Q160 -4 314 22" fill="none" stroke="#fec904" stroke-width="7" stroke-linecap="round"/></svg>
+    <p class="lead">Vi bygger det som företagare saknar: kunder, kontakter och svar på frågorna man brottas med. Anmäl intresse så hör vi av oss när vi öppnar, och berätta gärna vad du vill att vi bygger först.</p>
+    <div class="actions">
+      <a class="btn" href="#intresse">Anmäl intresse</a>
+      <a class="btn btn-ghost" href="#ideer">Tipsa om en idé</a>
+    </div>
+  </div>
+</section>
+
+<section class="block" id="behov">
+  <div class="wrap">
+    <p class="eyebrow">Vad företagare behöver</p>
+    <h2>Det här ska Företagare i Sverige hjälpa till med</h2>
+    <p class="muted" style="max-width:60ch;margin-bottom:1.75rem">Oavsett om du har drivit företag i ett år eller i tjugo kommer samma frågor tillbaka. Därför börjar vi här.</p>
+    <div class="needs">
+      {BEHOV.map(([t, d]) => (<div class="need"><h3>{t}</h3><p>{d}</p></div>))}
+    </div>
+  </div>
+</section>
+
+<section class="block alt">
+  <div class="wrap split">
+    <div class="panel" id="intresse">
+      <p class="eyebrow">Intresseanmälan</p>
+      <h2>Var med från start</h2>
+      <p class="muted">Få ett mejl när vi öppnar och en kort uppdatering då och då. Avregistrera dig när du vill.</p>
+      <div class="msg" hidden role="status" data-msg></div>
+      <form id="f-intresse" novalidate>
+        <label>E-post *
+          <input name="epost" type="email" required maxlength="200" autocomplete="email" />
+        </label>
+        <div class="row">
+          <label>Namn <input name="namn" maxlength="100" autocomplete="name" /></label>
+          <label>Företag <input name="foretag" maxlength="120" autocomplete="organization" /></label>
+        </div>
+        <fieldset style="margin-bottom:.5rem">
+          <legend style="font-size:1rem">Vad är du mest intresserad av?</legend>
+          <div class="checks">
+            {INTRESSEN.map((i) => <label class="check"><input type="checkbox" name="intressen" value={i} /> <span>{i}</span></label>)}
+          </div>
+        </fieldset>
+        <label class="hp" aria-hidden="true">Lämna tomt <input name="hemsida" tabindex="-1" autocomplete="off" /></label>
+        <label class="check"><input type="checkbox" name="samtycke" required />
+          <span>Jag vill få mejl från {SITE.namn} och har läst <a href="/integritetspolicy/" target="_blank">integritetspolicyn</a>.</span>
+        </label>
+        <button class="btn" type="submit">Anmäl intresse</button>
+      </form>
+    </div>
+
+    <div class="panel dark" id="ideer">
+      <p class="eyebrow" style="color:var(--accent)">Idélådan</p>
+      <h2>Vad saknar du som företagare?</h2>
+      <p class="muted">En tjänst, en funktion, ett problem som borde lösas. Vi läser allt och bygger efter det som efterfrågas mest.</p>
+      <div class="msg" hidden role="status" data-msg></div>
+      <form id="f-ide" novalidate>
+        <label>Din idé *
+          <textarea name="ide" required minlength="5" maxlength="3000" placeholder="Det jag skulle vilja ha är …"></textarea>
+        </label>
+        <div class="row">
+          <label>Namn <input name="namn" maxlength="100" autocomplete="name" /></label>
+          <label>E-post <input name="epost" type="email" maxlength="200" autocomplete="email" />
+            <span class="hint">Om du vill att vi återkommer.</span>
+          </label>
+        </div>
+        <label class="hp" aria-hidden="true">Lämna tomt <input name="hemsida" tabindex="-1" autocomplete="off" /></label>
+        <button class="btn" type="submit">Skicka idén</button>
+      </form>
+    </div>
+  </div>
+</section>
+
+<section class="block">
+  <div class="narrow" style="text-align:center">
+    <p class="muted">Har du precis startat? <a href={SITE.systersajt.url}>{SITE.systersajt.namn}</a> är till för dig i dina första två år.</p>
+  </div>
+</section>
+
+<script>
+  import { supabase } from '../lib/supabase';
+  import { visa } from '../lib/form';
+
+  function koppla(id: string, tabell: string, bygg: (fd: FormData) => Record<string, unknown> | string, klart: string) {
+    const form = document.getElementById(id) as HTMLFormElement | null;
+    if (!form) return;
+    const msg = form.parentElement!.querySelector('[data-msg]') as HTMLElement;
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!form.reportValidity()) return;
+      const fd = new FormData(form);
+      // Honungsfälla för botar: låtsas att det gick bra
+      if (String(fd.get('hemsida') || '')) { form.reset(); return visa(msg, 'ok', klart); }
+      const rad = bygg(fd);
+      if (typeof rad === 'string') return visa(msg, 'err', rad);
+      if (!supabase) return visa(msg, 'err', 'Formuläret är inte igång ännu. Mejla oss gärna i stället.');
+      const btn = form.querySelector('button[type="submit"]') as HTMLButtonElement;
+      btn.disabled = true;
+      const { error } = await supabase.from(tabell).insert(rad);
+      btn.disabled = false;
+      // 23505 = e-posten finns redan på listan – det är också ett lyckat resultat för besökaren
+      if (error && error.code !== '23505') return visa(msg, 'err', 'Något gick fel. Försök igen om en stund.');
+      form.reset();
+      visa(msg, 'ok', klart);
+    });
+  }
+
+  const tom = (v: FormDataEntryValue | null) => { const t = String(v ?? '').trim(); return t === '' ? null : t; };
+
+  koppla('f-intresse', 'intresse', (fd) => {
+    if (!fd.get('samtycke')) return 'Kryssa i rutan för att få mejl från oss.';
+    return {
+      epost: String(fd.get('epost')).trim().toLowerCase(),
+      namn: tom(fd.get('namn')),
+      foretag: tom(fd.get('foretag')),
+      intressen: fd.getAll('intressen').map(String),
+      samtycke: true,
+    };
+  }, 'Tack! Du står på listan och får ett mejl när vi öppnar.');
+
+  koppla('f-ide', 'ideer', (fd) => {
+    const ide = String(fd.get('ide')).trim();
+    if (ide.length < 5) return 'Skriv lite mer om idén.';
+    return { ide, namn: tom(fd.get('namn')), epost: tom(fd.get('epost')) };
+  }, 'Tack för idén! Vi läser allt som kommer in.');
+</script>

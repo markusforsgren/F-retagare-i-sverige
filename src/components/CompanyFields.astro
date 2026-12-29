@@ -1,0 +1,57 @@
+---
+// Gemensamma företagsfält – används i "Bli medlem", "Mitt konto" och admin.
+import { LAN, BRANSCHER, ANSTALLDA } from '../lib/data';
+interface Props { orgnrLast?: boolean }
+const ar = new Date().getFullYear();
+---
+<fieldset>
+  <legend>Företaget</legend>
+  <div class="row">
+    <label>Företagsnamn *
+      <input name="namn" required minlength="2" maxlength="120" autocomplete="organization" />
+    </label>
+    <label>Organisationsnummer *
+      <input name="orgnr" required inputmode="numeric" placeholder="556677-8899" maxlength="13" />
+      <span class="hint">Enskild firma: ditt personnummer. Det visas aldrig publikt.</span>
+    </label>
+  </div>
+  <div class="row">
+    <label>Bransch *
+      <select name="bransch" required><option value="">Välj bransch</option>{BRANSCHER.map((b) => <option>{b}</option>)}</select>
+    </label>
+    <label>Län *
+      <select name="lan" required><option value="">Välj län</option>{LAN.map((l) => <option>{l}</option>)}</select>
+    </label>
+  </div>
+  <div class="row">
+    <label>Ort
+      <input name="ort" maxlength="80" autocomplete="address-level2" />
+    </label>
+    <label>Startår
+      <input name="startar" type="number" min="1800" max={ar} placeholder={String(ar - 5)} />
+    </label>
+  </div>
+  <label>Antal anställda
+    <select name="anstallda"><option value="">Vill inte ange</option>{ANSTALLDA.map((a) => <option>{a}</option>)}</select>
+  </label>
+  <label>Beskrivning
+    <textarea name="beskrivning" maxlength="2000" placeholder="Vad gör ni, för vem och var?"></textarea>
+    <span class="hint">Max 2 000 tecken.</span>
+  </label>
+</fieldset>
+
+<fieldset>
+  <legend>Kontaktuppgifter som visas i registret</legend>
+  <p class="small muted" style="margin-top:-.5rem">Allt här är frivilligt och visas publikt på din profil. Använd gärna företagets adresser.</p>
+  <label>Webbplats
+    <input name="webb" maxlength="200" placeholder="www.dittforetag.se" autocomplete="url" />
+  </label>
+  <div class="row">
+    <label>E-post (publik)
+      <input name="epost" type="email" maxlength="200" placeholder="info@dittforetag.se" />
+    </label>
+    <label>Telefon (publik)
+      <input name="telefon" type="tel" maxlength="40" autocomplete="tel" />
+    </label>
+  </div>
+</fieldset>
