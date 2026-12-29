@@ -1,0 +1,14 @@
+---
+import type { Company } from '../lib/data';
+import { aldersText } from '../lib/data';
+interface Props { c: Company }
+const { c } = Astro.props;
+---
+<a class="ccard" href={`/foretag/${c.slug}/`}
+   data-namn={c.namn.toLowerCase()} data-lan={c.lan} data-bransch={c.bransch}
+   data-text={`${c.namn} ${c.ort ?? ''} ${c.beskrivning ?? ''}`.toLowerCase()}>
+  <div class="tags"><span class="tag">{c.bransch}</span></div>
+  <h3>{c.namn}</h3>
+  <div class="meta">{[c.ort, c.lan].filter(Boolean).join(', ')}{c.startar ? ` · ${aldersText(c.startar)}` : ''}</div>
+  {c.beskrivning && <p>{c.beskrivning}</p>}
+</a>
