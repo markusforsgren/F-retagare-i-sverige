@@ -1,0 +1,47 @@
+---
+import Base from '../layouts/Base.astro';
+---
+<Base title="Logga in" noindex>
+  <div class="narrow page-head" style="max-width:460px">
+    <h1>Logga in</h1>
+  </div>
+  <div class="narrow" style="max-width:460px;padding-bottom:4rem">
+    <div id="msg" class="msg" hidden role="status"></div>
+    <form id="login" class="panel">
+      <label>E-post <input name="email" type="email" required autocomplete="email" /></label>
+      <label>Lösenord <input name="password" type="password" required autocomplete="current-password" /></label>
+      <button class="btn" type="submit" style="width:100%">Logga in</button>
+      <p class="small" style="margin:1rem 0 0;display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap">
+        <button type="button" id="glomt" class="linkbtn">Glömt lösenordet?</button>
+        <a href="/bli-medlem/">Skapa konto</a>
+      </p>
+    </form>
+  </div>
+  <style>.linkbtn{background:none;border:0;padding:0;font:inherit;color:var(--ink);text-decoration:underline;text-underline-offset:3px;cursor:pointer}</style>
+
+  <script>
+    import { supabase } from '../lib/supabase';
+    import { visa, svenskaFel } from '../lib/form';
+    const form = document.getElementById('login') as HTMLFormElement;
+    const msg = document.getElementById('msg') as HTMLElement;
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!supabase) return visa(msg, 'err', 'Inloggningen är inte igång ännu.');
+      const fd = new FormData(form);
+      const { error } = await supabase.auth.signInWithPassword({ email: String(fd.get('email')).trim(), password: String(fd.get('password')) });
+      if (error) return visa(msg, 'err', svenskaFel(error.message));
+      const next = new URLSearchParams(location.search).get('next');
+      location.href = next && next.startsWith('/') && !next.startsWith('//') ? next : '/konto/';
+    });
+
+    document.getElementById('glomt')!.addEventListener('click', async () => {
+      if (!supabase) return;
+      const email = (form.elements.namedItem('email') as HTMLInputElement).value.trim();
+      if (!email) return visa(msg, 'info', 'Skriv din e-post i fältet ovan och klicka igen.');
+      const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${location.origin}/aterstall/` });
+      if (error) return visa(msg, 'err', svenskaFel(error.message));
+      visa(msg, 'ok', 'Om det finns ett konto med den adressen har vi skickat en länk för att välja nytt lösenord.');
+    });
+  </script>
+</Base>
